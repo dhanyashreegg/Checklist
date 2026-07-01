@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Checklist Ready Reckoner</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --bg: #f6f8fa;
+    --surface: #ffffff;
+    --surface2: #f9fafb;
+    --surface3: #f3f4f6;
+    --border: #e5e7eb;
+    --border2: #d1d5db;
+    --text: #111827;
+    --text2: #1f2937;
+    --text3: #9ca3af;
+    --accent: #185FA5;
+    --radius: 8px;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    font-size: 13px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ── HEADER ── */
+  .page-header {
+    background: linear-gradient(135deg, #185FA5 0%, #0C447C 100%);
+    padding: 14px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    border-bottom: none;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 2px 12px rgba(12,68,124,.25);
+  }
+  .page-header h1 {
+    color: #fff;
+    font-size: 15px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    letter-spacing: -.2px;
+  }
+  .page-header h1 svg { color: #fff; }
+  .header-sub { color: rgba(255,255,255,.75); font-size: 11px; margin-top: 2px; }
+
+  .btn-export {
+    background: #fff;
+    color: #0C447C;
+    border: none;
+    border-radius: var(--radius);
+    padding: 8px 16px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    transition: opacity .15s, transform .1s;
+  }
+  .btn-export:hover { opacity: .9; transform: translateY(-1px); }
+  .btn-export:active { transform: scale(.97); }
+
+  /* ── MAIN ── */
+  .main { padding: 24px 32px; max-width: 1500px; margin: 0 auto; }
+
+  /* ── TABS WRAP ── */
+  .tabs-wrap {
+    background: var(--surface);
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    overflow: hidden;
+    box-shadow: 0 1px 8px rgba(0,0,0,.06);
+  }
+
+  /* ── TAB BAR ── */
+  .tab-bar {
+    display: flex;
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+    align-items: stretch;
+    scrollbar-width: none;
+    padding: 0 8px;
+    gap: 2px;
+  }
+  .tab-bar::-webkit-scrollbar { display: none; }
+
+  .tab-item {
+    display: inline-flex;
+    align-items: center;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    transition: border-color .15s;
+  }
+  .tab-item.active { border-bottom-color: var(--accent); }
+
+  .tab-btn {
+    padding: 11px 6px 11px 14px;
+    font-size: 12px;
+    font-weight: 400;
+    border: none;
+    background: none;
+    cursor: pointer;
+    color: var(--text3);
+    white-space: nowrap;
+    transition: color .15s;
+  }
+  .tab-item.active .tab-btn { color: var(--accent); font-weight: 600; }
+  .tab-btn:hover { color: var(--text2); }
+
+  .tab-del {
+    height: 20px;
+    width: 20px;
+    padding: 0;
+    margin-right: 8px;
+    border: none;
+    background: none;
+    color: var(--text3);
+    cursor: pointer;
+    border-radius: 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background .12s, color .12s;
+    flex-shrink: 0;
+    opacity: 0;
+  }
+  .tab-item:hover .tab-del { opacity: 1; }
+  .tab-del:hover { background: #fee2e2; color: #dc2626; }
+
+  /* ── TOOLBAR ── */
+  .toolbar {
+    display: flex;
+    gap: 8px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+    align-items: center;
+    background: var(--surface2);
+  }
+
+  .toolbar input {
+    flex: 1;
+    min-width: 220px;
+    height: 34px;
+    padding: 0 12px 0 36px;
+    font-size: 12px;
+    border: 1px solid var(--border2);
+    border-radius: var(--radius);
+    color: var(--text);
+    background: var(--surface);
+    transition: border-color .15s, box-shadow .15s;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%239ca3af' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cline x1='21' y1='21' x2='16.65' y2='16.65'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: 11px center;
+  }
+  .toolbar input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(24,95,165,.1); }
+  .toolbar input::placeholder { color: var(--text3); }
+
+  .filter-sel {
+    height: 34px;
+    padding: 0 10px;
+    font-size: 12px;
+    border: 1px solid var(--border2);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text2);
+    cursor: pointer;
+  }
+  .filter-sel:focus { outline: none; border-color: var(--accent); }
+
+  .btn {
+    height: 34px;
+    padding: 0 14px;
+    font-size: 12px;
+    border: 1px solid var(--border2);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text2);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    transition: all .12s;
+    font-weight: 500;
+  }
+  .btn:hover { background: var(--surface3); border-color: var(--border2); color: var(--text); }
+  .btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+  .btn.primary:hover { background: #0e4a8a; border-color: #0e4a8a; }
+  .btn.danger { border-color: var(--border); color: var(--text3); background: transparent; }
+  .btn.danger:hover { background: #fee2e2; color: #dc2626; border-color: #fca5a5; }
+
+  /* ── ADD PANEL ── */
+  .add-panel {
+    display: none;
+    padding: 14px 16px;
+    background: #eff6ff;
+    border-bottom: 1px solid #bfdbfe;
+    gap: 12px;
+    flex-wrap: wrap;
+    align-items: flex-end;
+  }
+  .add-panel.open { display: flex; }
+  .add-panel .field { display: flex; flex-direction: column; gap: 4px; }
+  .add-panel .field label { font-size: 10px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: .6px; }
+  .add-panel .field input, .add-panel .field select {
+    height: 32px;
+    padding: 0 10px;
+    font-size: 12px;
+    border: 1px solid var(--border2);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text);
+  }
+  .add-panel .field input:focus, .add-panel .field select:focus { outline: none; border-color: var(--accent); }
+  .add-panel .field input { width: 200px; }
+
+  /* ── TABLE ── */
+  .tbl-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+
+  thead tr { background: var(--surface2); }
+  th {
+    padding: 10px 14px;
+    text-align: left;
+    font-weight: 600;
+    font-size: 10.5px;
+    color: var(--text3);
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    background: var(--surface2);
+    text-transform: uppercase;
+    letter-spacing: .6px;
+    transition: color .12s;
+  }
+  th:hover { color: var(--text2); }
+
+  td {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+    vertical-align: middle;
+    transition: background .08s;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #f0f7ff; color: var(--text); }
+
+  /* ── SECTION BADGE ── */
+  .section-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 11px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 600;
+    background: #1e3a5f;
+    color: #ffffff;
+    border: 1px solid #1e3a5f;
+    white-space: nowrap;
+  }
+
+  /* ── STATUS SELECT ── */
+  select.status-sel {
+    font-size: 11px;
+    height: 28px;
+    padding: 0 8px;
+    border-radius: 6px;
+    cursor: pointer;
+    min-width: 158px;
+    font-weight: 500;
+    border: 1px solid var(--border2);
+    outline: none;
+    background: var(--surface);
+    color: var(--text2);
+    transition: border-color .15s;
+  }
+  select.status-sel:hover { border-color: var(--accent); }
+  select.status-sel.s-impl { background: #f0fdf4; color: #16a34a; border-color: #bbf7d0; }
+  select.status-sel.s-nouc { background: #fff1f2; color: #dc2626; border-color: #fecdd3; }
+  select.status-sel.s-sugg { background: #eff6ff; color: #2563eb; border-color: #bfdbfe; }
+  select.status-sel.s-na   { background: var(--surface3); color: var(--text3); border-color: var(--border); }
+
+  /* ── COMMENT TEXTAREA ── */
+  textarea.comment-inp {
+    font-size: 11.5px;
+    padding: 6px 8px;
+    border: 1px solid var(--border2);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text2);
+    width: 230px;
+    min-height: 34px;
+    max-height: 120px;
+    resize: vertical;
+    line-height: 1.5;
+    font-family: inherit;
+    overflow-y: auto;
+    transition: border-color .15s;
+  }
+  textarea.comment-inp:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(24,95,165,.1); color: var(--text); }
+  textarea.comment-inp::placeholder { color: var(--text3); }
+
+  /* ── PAGINATION ── */
+  .pg-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    border-top: 1px solid var(--border);
+    background: var(--surface2);
+    font-size: 11.5px;
+    color: var(--text3);
+  }
+  .pg-bar .pg-info { flex: 1; text-align: center; }
+  .pg-bar select {
+    height: 28px;
+    padding: 0 8px;
+    font-size: 11px;
+    border: 1px solid var(--border2);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text2);
+    cursor: pointer;
+  }
+  .pg-bar button { height: 28px; padding: 0 10px; font-size: 11px; }
+
+  /* ── DELETE ROW BTN ── */
+  .del-row-btn {
+    height: 26px;
+    width: 26px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    opacity: 0;
+    transition: opacity .15s;
+  }
+  tr:hover .del-row-btn { opacity: 1; }
+
+  .empty-msg { padding: 48px; text-align: center; color: var(--text3); font-size: 13px; }
+
+  @media (max-width: 768px) {
+    .main { padding: 12px 16px; }
+    .page-header { padding: 12px 16px; }
+  }
+</style>
+</head>
+<body>
+<div class="page-header">
+  <div>
+    <h1>
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
+      Checklist Ready Reckoner
+    </h1>
+    <div class="header-sub">6 checklists &middot; Implementation tracking dashboard</div>
+  </div>
+  <button class="btn-export" onclick="exportXLSX()">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+    Download Excel
+  </button>
+</div>
+<div class="main">
+  <div class="tabs-wrap">
+    <div class="tab-bar" id="tabBar"></div>
+    <div class="toolbar">
+      <input type="text" id="searchBox" placeholder="&#128269;  Search checklist items or sections&hellip;" oninput="applyFilters()">
+      <select class="filter-sel" id="filterSection" onchange="applyFilters()"><option value="">All sections</option></select>
+      <select class="filter-sel" id="filterStatus" onchange="applyFilters()">
+        <option value="">All statuses</option>
+        <option>Implemented</option><option>No Use Case</option>
+        <option>Suggested</option><option>Not Applicable</option>
+      </select>
+      <button class="btn primary" onclick="toggleAddRow()">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        Add row
+      </button>
+      <button class="btn" onclick="clearFilters()">Clear</button>
+    </div>
+    <div class="add-panel" id="addPanel">
+      <div class="field"><label>Section</label><input id="nrf_section" type="text" placeholder="e.g. Core Configuration"></div>
+      <div class="field"><label>Checklist Item</label><input id="nrf_item" type="text" placeholder="Item description" style="width:280px"></div>
+      <div class="field"><label>Status</label>
+        <select id="nrf_status" class="filter-sel">
+          <option value="">&#8212; Select &#8212;</option>
+          <option>Implemented</option><option>No Use Case</option>
+          <option>Suggested</option><option>Not Applicable</option>
+        </select>
+      </div>
+      <div class="field"><label>Comments</label><input id="nrf_comments" type="text" placeholder="Optional" style="width:180px"></div>
+      <button class="btn primary" onclick="commitAddRow()">Add</button>
+      <button class="btn" onclick="toggleAddRow()">Cancel</button>
+    </div>
+    <div class="tbl-wrap"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
+    <div class="pg-bar">
+      <button class="btn" onclick="changePage(-1)">&#8592; Prev</button>
+      <span class="pg-info" id="pgInfo"></span>
+      <button class="btn" onclick="changePage(1)">Next &#8594;</button>
+      <select onchange="pageSize=this.value==='All'?'All':+this.value;currentPage=0;render()">
+        <option value="25">25/page</option><option value="50" selected>50/page</option>
+        <option value="100">100/page</option><option value="All">All</option>
+      </select>
+    </div>
+  </div>
+</div>
+<script>
+var STATUS_OPTS = ['','Implemented','No Use Case','Suggested','Not Applicable'];
+var COLS = ['Section','Checklist Item','Implementation Status','Comments'];
+var _uid = 1;
+
+// ── RAW DATA ──────────────────────────────────────────────────────────────────
+var RAW = {"Custom Checkout Web+Mweb": [{"Section": "🔧 Core Configuration", "Checklist Item": "Creation of order", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🔧 Core Configuration", "Checklist Item": "Fetching payment methods implemented", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🔧 Core Configuration", "Checklist Item": "Razorpay instantiated with key", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🔧 Core Configuration", "Checklist Item": "Callback URL configured", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🔧 Core Configuration", "Checklist Item": "redirect: true configured", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🔧 Core Configuration", "Checklist Item": "webview_intent: true configured", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "💳 Payment Features", "Checklist Item": "Save cards functionality enabled", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "💳 Payment Features", "Checklist Item": "Save VPA functionality enabled", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "💳 Payment Features", "Checklist Item": "Contact and email hidden (if required)", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "💳 Payment Features", "Checklist Item": "Native OTP used (if applicable)", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "💳 Payment Features", "Checklist Item": "VPA validation implemented", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "📱 Mobile WebView Specific", "Checklist Item": "Deeplinks handled for Android", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "📱 Mobile WebView Specific", "Checklist Item": "Deeplinks handled for iOS", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "📱 Mobile WebView Specific", "Checklist Item": "info.plist updated for iOS", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "📱 Mobile WebView Specific", "Checklist Item": "Multiple tabs allowed to open on webview", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "📱 Mobile WebView Specific", "Checklist Item": "Bank transfers/paper NACH downloads handled", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🔍 Payment Method Parsing", "Checklist Item": "Payment methods parsed correctly", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🔍 Payment Method Parsing", "Checklist Item": "Payment downtime consumption handled", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🔒 Security & Verification", "Checklist Item": "Error codes consumption handled", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🔒 Security & Verification", "Checklist Item": "Payment signature verification implemented", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🔒 Security & Verification", "Checklist Item": "Late Auth scenario handled", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "📡 Webhooks & API Integration", "Checklist Item": "Webhooks configured and tested", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "📡 Webhooks & API Integration", "Checklist Item": "API usage implemented correctly", "Status": "", "Comments": "", "Implementation Status": ""}], "Custom Checkout Web": [{"Section": "🔧 Core Configuration", "Checklist Item": "Creation of order", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🔧 Core Configuration", "Checklist Item": "Fetching payment methods implemented", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🔧 Core Configuration", "Checklist Item": "Razorpay instantiated with key", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🔧 Core Configuration", "Checklist Item": "Callback URL/Handler (if callbackURL, redirect: true)", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "💳 Payment Features", "Checklist Item": "Save cards functionality enabled", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "💳 Payment Features", "Checklist Item": "Save VPA functionality enabled", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "💳 Payment Features", "Checklist Item": "Contact and email hidden (if required)", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "💳 Payment Features", "Checklist Item": "Native OTP used (if applicable)", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "💳 Payment Features", "Checklist Item": "VPA validation implemented", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🔍 Payment Method Parsing", "Checklist Item": "Payment methods parsed correctly", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🔍 Payment Method Parsing", "Checklist Item": "Payment downtime consumption handled", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🔒 Security & Verification", "Checklist Item": "Error codes consumption handled", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🔒 Security & Verification", "Checklist Item": "Payment signature verification implemented", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🔒 Security & Verification", "Checklist Item": "Late Auth scenario handled", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "📡 Webhooks & API Integration", "Checklist Item": "Webhooks configured and tested", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "📡 Webhooks & API Integration", "Checklist Item": "API usage implemented correctly", "Status": "", "Comments": "", "Implementation Status": ""}], "Std Checkout Webview": [{"Section": "🔧 Core Configuration", "Checklist Item": "Creation of order", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🔧 Core Configuration", "Checklist Item": "Config ID configured", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🔧 Core Configuration", "Checklist Item": "Callback URL configured", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🔧 Core Configuration", "Checklist Item": "redirect: true configured", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🔧 Core Configuration", "Checklist Item": "webview_intent: true configured", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🔧 Core Configuration", "Checklist Item": "OnDismiss handler configured", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "💳 Payment Features", "Checklist Item": "Partial payments allowed (if applicable)", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "💳 Payment Features", "Checklist Item": "Save cards functionality enabled", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "💳 Payment Features", "Checklist Item": "Save VPA functionality enabled", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "💳 Payment Features", "Checklist Item": "Contact and email hidden (if required)", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🔄 Retry & Timeout Configuration", "Checklist Item": "Timeout configured", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🔄 Retry & Timeout Configuration", "Checklist Item": "Retry enabled (if yes, max count configured)", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "📱 Mobile WebView Specific", "Checklist Item": "Deeplinks handled for Android", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "📱 Mobile WebView Specific", "Checklist Item": "Deeplinks handled for iOS", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "📱 Mobile WebView Specific", "Checklist Item": "info.plist updated for iOS", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "📱 Mobile WebView Specific", "Checklist Item": "Multiple tabs allowed to open on webview", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🔒 Security & Verification", "Checklist Item": "Error codes consumption handled", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🔒 Security & Verification", "Checklist Item": "Payment signature verification implemented", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🔒 Security & Verification", "Checklist Item": "Late Auth scenario handled", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "📡 Webhooks & API Integration", "Checklist Item": "Webhooks configured and tested", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "📡 Webhooks & API Integration", "Checklist Item": "API usage implemented correctly", "Status": "", "Comments": "", "Implementation Status": ""}], "Std Checkout Web+Mweb": [{"Section": "🔧 Core Configuration", "Checklist Item": "Creation of order", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🔧 Core Configuration", "Checklist Item": "Config/ ID configured", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🔧 Core Configuration", "Checklist Item": "Callback URL/Handler configured", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🔧 Core Configuration", "Checklist Item": "OnDismiss handler configured", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🔧 Core Configuration", "Checklist Item": "modal (if appilcable)", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "💳 Payment Features", "Checklist Item": "Partial payments allowed (if applicable)", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "💳 Payment Features", "Checklist Item": "Save cards functionality enabled", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "💳 Payment Features", "Checklist Item": "Save VPA functionality enabled", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "💳 Payment Features", "Checklist Item": "Contact and email hidden (if required)", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🔄 Retry & Timeout Configuration", "Checklist Item": "Timeout configured", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🔄 Retry & Timeout Configuration", "Checklist Item": "Retry enabled (if yes, max count configured)", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🔒 Security & Verification", "Checklist Item": "Error codes consumption handled", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🔒 Security & Verification", "Checklist Item": "Payment signature verification implemented", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🔒 Security & Verification", "Checklist Item": "Late Auth scenario handled", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "📡 Webhooks & API Integration", "Checklist Item": "Webhooks configured and tested", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "📡 Webhooks & API Integration", "Checklist Item": "API usage implemented correctly", "Status": "", "Comments": "", "Implementation Status": ""}], "S2S": [{"Section": "🚩 Feature Flags", "Checklist Item": "S2S feature flag enabled", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🚩 Feature Flags", "Checklist Item": "If JSON v1/v2: s2s_json feature flag enabled", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🚩 Feature Flags", "Checklist Item": "If not Juspay client: json_v2 feature flag enabled", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🚩 Feature Flags", "Checklist Item": "If UPI used: s2s_upi feature flag enabled", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🚩 Feature Flags", "Checklist Item": "For Juspay clients: allow_s2s_apps, checkout_disable_retry flags enabled", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🚩 Feature Flags", "Checklist Item": "If native OTP: S2s_otp_json/otp_auth default feature flag enabled", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🚩 Feature Flags", "Checklist Item": "S2S version identified and documented", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🔧 Core Configuration", "Checklist Item": "Creation of order", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🔧 Core Configuration", "Checklist Item": "Partial payments allowed (if applicable)", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🔧 Core Configuration", "Checklist Item": "Creation of payment and consuming response", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🔧 Core Configuration", "Checklist Item": "Fetch payment methods implemented", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🔧 Core Configuration", "Checklist Item": "Single integration API used (if applicable)", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🔧 Core Configuration", "Checklist Item": "Callback URL configured", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "💳 Card Payment Implementation", "Checklist Item": "If card payment: PCI DSS compliance verified", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "💳 Card Payment Implementation", "Checklist Item": "If card redirect: Redirecting to link from response", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "💳 Card Payment Implementation", "Checklist Item": "If card JSON v1: Submitting/regenerating OTP correctly", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "💳 Card Payment Implementation", "Checklist Item": "If card JSON v2: Generating OTP with correct endpoint, then submitting/regenerating", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "📱 UPI Payment Implementation", "Checklist Item": "If UPI: /upi API endpoint used", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "📱 UPI Payment Implementation", "Checklist Item": "If UPI collect: Parameters passed correctly", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "📱 UPI Payment Implementation", "Checklist Item": "If UPI intent: Redirection to UPI app handled from response", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "📱 UPI Payment Implementation", "Checklist Item": "VPA validation implemented", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🏦 Net Banking Implementation", "Checklist Item": "If net banking: Redirecting to banking portal from response", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "💾 Save Payment Methods", "Checklist Item": "Save cards functionality enabled", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "💾 Save Payment Methods", "Checklist Item": "Save VPA functionality enabled", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🔒 Security & Verification", "Checklist Item": "Error codes consumption handled", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🔒 Security & Verification", "Checklist Item": "Payment signature verification implemented", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "🔒 Security & Verification", "Checklist Item": "Payment downtime consumption handled", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "📡 Webhooks & API Integration", "Checklist Item": "Webhooks configured and tested", "Status": "", "Comments": "", "Implementation Status": ""}, {"Section": "📡 Webhooks & API Integration", "Checklist Item": "Fetch API usage implemented correctly", "Status": "", "Comments": "", "Implementation Status": ""}]};
+
+// ── BUILD DATA OBJECTS ────────────────────────────────────────────────────────
+var tabNames = Object.keys(RAW);
+var data = {};
+tabNames.forEach(function(t) {
+  data[t] = RAW[t].map(function(r) {
+    return {
+      _id: _uid++,
+      'Section': r['Section'] || '',
+      'Checklist Item': r['Checklist Item'] || '',
+      'Implementation Status': '',
+      'Comments': ''
+    };
+  });
+});
+
+var currentTab = 0;
+var filteredRows = [];
+var sortCol = -1, sortDir = 1;
+var currentPage = 0, pageSize = 50;
+
+// ── TAB BAR ───────────────────────────────────────────────────────────────────
+function buildTabBar() {
+  var bar = document.getElementById('tabBar');
+  if (tabNames.length === 0) {
+    bar.innerHTML = '<p style="padding:16px;color:#999;font-size:13px">All checklists removed. Refresh to reset.</p>';
+    document.getElementById('thead').innerHTML = '';
+    document.getElementById('tbody').innerHTML = '';
+    document.getElementById('pgInfo').textContent = '';
+    return;
+  }
+  bar.innerHTML = tabNames.map(function(n, i) {
+    var active = (i === currentTab) ? ' active' : '';
+    // Use index for onclick to avoid issues with special chars in names
+    return '<div class="tab-item' + active + '">' +
+      '<button class="tab-btn" onclick="switchTab(' + i + ')">' + escHtml(n) + '</button>' +
+      '<button class="tab-del" onclick="deleteTab(' + i + ')" title="Remove this checklist">' +
+        '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>' +
+      '</button>' +
+      '</div>';
+  }).join('');
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+function init() {
+  buildTabBar();
+  switchTab(0);
+}
+
+// ── SWITCH / DELETE TAB ───────────────────────────────────────────────────────
+function switchTab(i) {
+  if (i < 0 || i >= tabNames.length) return;
+  currentTab = i;
+  sortCol = -1; sortDir = 1; currentPage = 0;
+  document.getElementById('searchBox').value = '';
+  document.getElementById('filterStatus').value = '';
+  buildTabBar();
+  buildSectionFilter();
+  applyFilters();
+}
+
+function deleteTab(i) {
+  tabNames.splice(i, 1);
+  if (tabNames.length === 0) { buildTabBar(); return; }
+  currentTab = Math.min(currentTab, tabNames.length - 1);
+  buildTabBar();
+  buildSectionFilter();
+  applyFilters();
+}
+
+// ── SECTION FILTER ────────────────────────────────────────────────────────────
+function buildSectionFilter() {
+  if (tabNames.length === 0) return;
+  var rows = data[tabNames[currentTab]];
+  var sections = [];
+  rows.forEach(function(r) { if (r.Section && sections.indexOf(r.Section) === -1) sections.push(r.Section); });
+  var sel = document.getElementById('filterSection');
+  sel.innerHTML = '<option value="">All sections</option>' +
+    sections.map(function(s) { return '<option>' + escHtml(s) + '</option>'; }).join('');
+}
+
+// ── FILTERS ───────────────────────────────────────────────────────────────────
+function applyFilters() {
+  if (tabNames.length === 0) { filteredRows = []; render(); return; }
+  var rows = data[tabNames[currentTab]];
+  var search = document.getElementById('searchBox').value.toLowerCase().trim();
+  var fSec   = document.getElementById('filterSection').value;
+  var fStat  = document.getElementById('filterStatus').value;
+
+  filteredRows = rows.filter(function(r) {
+    if (search && (r['Section'] + ' ' + r['Checklist Item'] + ' ' + r['Comments']).toLowerCase().indexOf(search) === -1) return false;
+    if (fSec  && r['Section'] !== fSec) return false;
+    if (fStat && r['Implementation Status'] !== fStat) return false;
+    return true;
+  });
+
+  if (sortCol >= 0) {
+    var key = COLS[sortCol];
+    filteredRows = filteredRows.slice().sort(function(a, b) {
+      var av = (a[key] || '').toLowerCase(), bv = (b[key] || '').toLowerCase();
+      return av < bv ? -sortDir : av > bv ? sortDir : 0;
+    });
+  }
+  currentPage = 0;
+  render();
+}
+
+function clearFilters() {
+  document.getElementById('searchBox').value = '';
+  document.getElementById('filterSection').value = '';
+  document.getElementById('filterStatus').value = '';
+  applyFilters();
+}
+
+// ── RENDER ────────────────────────────────────────────────────────────────────
+function render() {
+  var thead = document.getElementById('thead');
+  var tbody = document.getElementById('tbody');
+
+  if (tabNames.length === 0) {
+    thead.innerHTML = '';
+    tbody.innerHTML = '<tr><td class="empty-msg">No checklists remaining.</td></tr>';
+    document.getElementById('pgInfo').textContent = '';
+    return;
+  }
+
+  var ps    = pageSize === 'All' ? filteredRows.length : +pageSize;
+  var start = currentPage * (ps || 1);
+  var end   = pageSize === 'All' ? filteredRows.length : start + ps;
+  var page  = filteredRows.slice(start, end);
+
+  // thead
+  thead.innerHTML = '';
+  var htr = document.createElement('tr');
+  COLS.forEach(function(c, ci) {
+    var th = document.createElement('th');
+    th.style.minWidth = ci === 1 ? '280px' : ci === 3 ? '200px' : '150px';
+    th.textContent = c + (sortCol === ci ? (sortDir === 1 ? ' ↑' : ' ↓') : '');
+    th.addEventListener('click', (function(idx) { return function() { doSort(idx); }; })(ci));
+    htr.appendChild(th);
+  });
+  var thAct = document.createElement('th');
+  thAct.style.width = '50px';
+  htr.appendChild(thAct);
+  thead.appendChild(htr);
+
+  // tbody
+  tbody.innerHTML = '';
+
+  if (page.length === 0) {
+    var emptyTr = document.createElement('tr');
+    var emptyTd = document.createElement('td');
+    emptyTd.colSpan = COLS.length + 1;
+    emptyTd.className = 'empty-msg';
+    emptyTd.textContent = 'No items match your filters.';
+    emptyTr.appendChild(emptyTd);
+    tbody.appendChild(emptyTr);
+  } else {
+    page.forEach(function(row) {
+      var tr = document.createElement('tr');
+      COLS.forEach(function(col) {
+        var td = document.createElement('td');
+
+        if (col === 'Implementation Status') {
+          var sel = document.createElement('select');
+          sel.className = 'status-sel ' + statusClass(row[col]);
+          STATUS_OPTS.forEach(function(s) {
+            var opt = document.createElement('option');
+            opt.value = s;
+            opt.textContent = s || '— Select status —';
+            opt.selected = (row[col] === s);
+            sel.appendChild(opt);
+          });
+          sel.addEventListener('change', (function(r) {
+            return function() {
+              r['Implementation Status'] = this.value;
+              this.className = 'status-sel ' + statusClass(this.value);
+            };
+          })(row));
+          td.appendChild(sel);
+
+        } else if (col === 'Comments') {
+          var inp = document.createElement('textarea');
+          inp.className = 'comment-inp';
+          inp.value = row['Comments'] || '';
+          inp.placeholder = 'Add comment…';
+          inp.rows = 1;
+          inp.addEventListener('input', function() {
+            this.style.height = 'auto';
+            this.style.height = Math.min(this.scrollHeight, 120) + 'px';
+          });
+          inp.addEventListener('change', (function(r) { return function() { r['Comments'] = this.value; }; })(row));
+          td.style.verticalAlign = 'top';
+          td.style.paddingTop = '10px';
+          td.appendChild(inp);
+
+        } else if (col === 'Section') {
+          var span = document.createElement('span');
+          span.className = 'section-badge';
+          span.textContent = row['Section'] || '';
+          td.appendChild(span);
+
+        } else {
+          td.textContent = row[col] || '';
+          td.style.fontWeight = '500';
+        }
+        tr.appendChild(td);
+      });
+
+      // Delete row button
+      var tdDel = document.createElement('td');
+      var btn = document.createElement('button');
+      btn.className = 'btn danger del-row-btn';
+      btn.title = 'Delete row';
+      btn.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"/></svg>';
+      btn.addEventListener('click', (function(id) { return function() { deleteRow(id); }; })(row._id));
+      tdDel.appendChild(btn);
+      tr.appendChild(tdDel);
+      tbody.appendChild(tr);
+    });
+  }
+
+  var total = filteredRows.length;
+  var pages = Math.ceil(total / (ps || 1));
+  document.getElementById('pgInfo').textContent =
+    (total === 0 ? '0' : Math.min(start + 1, total)) + '–' + Math.min(end, total) +
+    ' of ' + total + ' items' + (pages > 1 ? ' · page ' + (currentPage + 1) + ' of ' + pages : '');
+}
+
+// ── HELPERS ───────────────────────────────────────────────────────────────────
+function statusClass(v) {
+  return { 'Implemented': 's-impl', 'No Use Case': 's-nouc', 'Suggested': 's-sugg', 'Not Applicable': 's-na' }[v] || '';
+}
+
+function doSort(ci) {
+  sortCol = (sortCol === ci) ? (sortDir *= -1, ci) : (sortDir = 1, ci);
+  applyFilters();
+}
+
+function changePage(d) {
+  var ps = pageSize === 'All' ? filteredRows.length : +pageSize;
+  var pages = Math.ceil(filteredRows.length / (ps || 1));
+  currentPage = Math.max(0, Math.min(pages - 1, currentPage + d));
+  render();
+}
+
+// ── ADD / DELETE ROW ──────────────────────────────────────────────────────────
+function toggleAddRow() { document.getElementById('addPanel').classList.toggle('open'); }
+
+function commitAddRow() {
+  var section = document.getElementById('nrf_section').value.trim();
+  var item    = document.getElementById('nrf_item').value.trim();
+  var status  = document.getElementById('nrf_status').value;
+  var comment = document.getElementById('nrf_comments').value.trim();
+  if (!item) { alert('Checklist Item is required'); return; }
+  data[tabNames[currentTab]].push({
+    _id: _uid++,
+    'Section': section,
+    'Checklist Item': item,
+    'Implementation Status': status,
+    'Comments': comment
+  });
+  document.getElementById('addPanel').classList.remove('open');
+  ['nrf_section','nrf_item','nrf_comments'].forEach(function(id){ document.getElementById(id).value = ''; });
+  document.getElementById('nrf_status').value = '';
+  buildSectionFilter();
+  applyFilters();
+}
+
+function deleteRow(id) {
+  var tab = tabNames[currentTab];
+  data[tab] = data[tab].filter(function(r) { return r._id !== id; });
+  applyFilters();
+}
+
+// ── EXPORT ────────────────────────────────────────────────────────────────────
+function exportXLSX() {
+  var wb = XLSX.utils.book_new();
+  tabNames.forEach(function(t) {
+    var rows = data[t];
+    var wsData = [['Section','Checklist Item','Implementation Status','Comments']].concat(
+      rows.map(function(r) {
+        return [r['Section'], r['Checklist Item'], r['Implementation Status'] || '', r['Comments'] || ''];
+      })
+    );
+    var ws = XLSX.utils.aoa_to_sheet(wsData);
+    var range = XLSX.utils.decode_range(ws['!ref']);
+    for (var C = range.s.c; C <= range.e.c; C++) {
+      var addr = XLSX.utils.encode_cell({r:0, c:C});
+      if (!ws[addr]) continue;
+      ws[addr].s = { font:{bold:true,color:{rgb:'FFFFFF'},sz:11}, fill:{fgColor:{rgb:'185FA5'}}, alignment:{horizontal:'center'} };
+    }
+    ws['!cols'] = [{wch:28},{wch:48},{wch:22},{wch:30}];
+    XLSX.utils.book_append_sheet(wb, ws, t.substring(0,31));
+  });
+  XLSX.writeFile(wb, 'Checklist_Ready_Reckoner.xlsx');
+}
+
+init();
+</script>
+</body>
+</html>
